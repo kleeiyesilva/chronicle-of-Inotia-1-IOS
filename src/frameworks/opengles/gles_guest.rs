@@ -1053,6 +1053,7 @@ fn glTexImage2D(
     type_: GLenum,
     pixels: ConstVoidPtr,
 ) {
+    log!("WARNA tekstur {}x{} format={:#x} type={:#x}", width, height, format, type_);
     with_ctx_and_mem(env, |gles, mem| unsafe {
         let pixels = if pixels.is_null() {
             std::ptr::null()

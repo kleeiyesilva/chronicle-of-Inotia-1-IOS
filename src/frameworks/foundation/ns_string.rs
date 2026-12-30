@@ -30,7 +30,7 @@ use crate::objc::{
     HostObject, NSZonePtr, ObjC,
 };
 use crate::{fs, Environment};
-use encoding_rs::{SHIFT_JIS, WINDOWS_1252};
+use encoding_rs::{EUC_KR, SHIFT_JIS, WINDOWS_1252};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Write;
@@ -497,6 +497,58 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
 }
 
+- (bool)getBytes:(MutPtr<u8>)buffer // may be NULL
+       maxLength:(NSUInteger)max_length
+      usedLength:(MutPtr<NSUInteger>)used_length // may be NULL
+        encoding:(NSStringEncoding)encoding
+         options:(NSUInteger)options
+           range:(NSRange)range
+  remainingRange:(MutPtr<NSRange>)remaining_range { // may be NULL
+    let lossy = options & 1 != 0; // NSStringEncodingConversionAllowLossy
+    if options & !1 != 0 {
+        log!("TODO: getBytes:... ignoring options {:#x}", options);
+    }
+
+    let code_units: Vec<u16> = env
+        .objc
+        .borrow::<StringHostObject>(this)
+        .iter_code_units()
+        .skip(range.location as usize)
+        .take(range.length as usize)
+        .collect();
+    assert!(code_units.len() == range.length as usize); // TODO: NSRangeException
+
+    let mut output: Vec<u8> = Vec::new();
+    let mut converted: NSUInteger = 0; // in UTF-16 code units
+    for result in char::decode_utf16(code_units) {
+       let units = result.as_ref().map_or(1, |c| c.len_utf16());
+        let Some(bytes) = encode_char(result.ok(), encoding, lossy) else {
+            break;
+        };
+        // maxLength is ignored when there is no buffer
+        if !buffer.is_null() && output.len() + bytes.len() > max_length as usize {
+            break;
+        }
+        output.extend_from_slice(&bytes);
+        converted += units as NSUInteger;
+    }
+
+    let used: NSUInteger = output.len().try_into().unwrap();
+    if !buffer.is_null() && used != 0 {
+        env.mem.bytes_at_mut(buffer, used).copy_from_slice(&output);
+    }
+    if !used_length.is_null() {
+        env.mem.write(used_length, used);
+    }
+    if !remaining_range.is_null() {
+        env.mem.write(remaining_range, NSRange {
+            location: range.location + converted,
+            length: range.length - converted,
+        });
+    }
+    converted != 0 || range.length == 0
+}
+
 - (NSRange)rangeOfString:(id)search_string {
     msg![env; this rangeOfString:search_string options:0u32]
 }
@@ -749,6 +801,26 @@ pub const CLASSES: ClassExports = objc_classes! {
                                     maxLength:length
                                      encoding:encoding];
     assert!(res);
+}
+
+- (bool)getBytes:(MutPtr<u8>)buffer
+       maxLength:(NSUInteger)max_buffer_count
+      usedLength:(MutPtr<NSUInteger>)used_buffer_count
+        encoding:(NSStringEncoding)encoding
+         options:(NSUInteger)_options
+           range:(NSRange)range
+  remainingRange:(MutPtr<NSRange>)leftover {
+    let end_loc = range.location + range.length;
+    let substr: id = msg![env; this substringWithRange:range];
+    let ok = get_bytes_buffer_inner(env, substr, buffer, max_buffer_count, encoding, false);
+    if !used_buffer_count.is_null() {
+        let len: NSUInteger = msg![env; substr lengthOfBytesUsingEncoding:encoding];
+        env.mem.write(used_buffer_count, len.min(max_buffer_count));
+    }
+    if !leftover.is_null() {
+        env.mem.write(leftover, NSRange { location: end_loc, length: 0 });
+    }
+    ok
 }
 
 - (id)componentsSeparatedByString:(id)separator { // NSString*
@@ -1332,6 +1404,17 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 // TODO: more init methods
+- (id)initWithBytesNoCopy:(MutPtr<u8>)bytes
+                   length:(NSUInteger)len
+                 encoding:(NSStringEncoding)encoding
+             freeWhenDone:(bool)flag {
+    let bytes_const: ConstPtr<u8> = bytes.cast_const();
+    let res: id = msg![env; this initWithBytes:bytes_const length:len encoding:encoding];
+    if flag && !bytes.is_null() {
+        env.mem.free(bytes.cast());
+    }
+    res
+}
 
 // NSCoding implementation
 - (id)initWithCoder:(id)coder {
@@ -1572,6 +1655,25 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id) retain { this }
 - (()) release {}
 - (id) autorelease { this }
+- (bool)getBytes:(MutPtr<u8>)buffer
+       maxLength:(NSUInteger)max_buffer_count
+      usedLength:(MutPtr<NSUInteger>)used_buffer_count
+        encoding:(NSStringEncoding)encoding
+         options:(NSUInteger)_options
+           range:(NSRange)range
+  remainingRange:(MutPtr<NSRange>)leftover {
+    let substr: id = msg![env; this substringWithRange:range];
+    let ok = get_bytes_buffer_inner(env, substr, buffer, max_buffer_count, encoding, false);
+    if !used_buffer_count.is_null() {
+        let len: NSUInteger = msg![env; substr lengthOfBytesUsingEncoding:encoding];
+        env.mem.write(used_buffer_count, len.min(max_buffer_count));
+    }
+    if !leftover.is_null() {
+        env.mem.write(leftover, NSRange { location: range.location + range.length, length: 0 });
+    }
+    ok
+}
+
 
 @end
 
@@ -1699,6 +1801,46 @@ fn data_using_encoding_lossy_inner(
     let length: NSUInteger = (string.len() + 1).try_into().unwrap();
 
     msg_class![env; NSData dataWithBytesNoCopy:(c_string.cast_void()) length:length]
+}
+
+/// Encode one character for `getBytes:...`. `c` is [None] for an unpaired
+/// surrogate. Returns [None] if it can't be converted and `lossy` is false.
+fn encode_char(c: Option<char>, encoding: NSStringEncoding, lossy: bool) -> Option<Vec<u8>> {
+    // CP949 (Korean), as NSStringEncoding: DOSKorean and EUC_KR
+    const KOREAN: [NSStringEncoding; 2] = [0x80000422, 0x80000940];
+    let c = match c {
+        Some(c) => c,
+        None if lossy => '?',
+        None => return None,
+    };
+    let replacement = || lossy.then(|| vec![b'?']);
+    match encoding {
+        NSUTF8StringEncoding => Some(c.to_string().into_bytes()),
+        NSASCIIStringEncoding | NSISOLatin1StringEncoding | NSMacOSRomanStringEncoding => {
+            // TODO: non-ASCII characters of Latin-1 and Mac OS Roman
+            if c.is_ascii() {
+                Some(vec![c as u8])
+            } else {
+                replacement()
+            }
+        }
+        NSUTF16StringEncoding | NSUTF16LittleEndianStringEncoding => Some(
+            c.encode_utf16(&mut [0; 2])
+                .iter()
+                .flat_map(|u| u.to_le_bytes())
+                .collect(),
+        ),
+        _ if KOREAN.contains(&encoding) => {
+            let mut utf8 = [0; 4];
+            let (bytes, _, had_errors) = EUC_KR.encode(c.encode_utf8(&mut utf8));
+            if had_errors {
+                replacement()
+            } else {
+                Some(bytes.into_owned())
+            }
+        }
+        _ => unimplemented!("getBytes:... encoding {encoding:#x}"),
+    }
 }
 
 /// For use by [crate::dyld]: Handle static strings listed in the app binary.

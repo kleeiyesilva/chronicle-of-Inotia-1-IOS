@@ -151,6 +151,7 @@ pub const NSNotFound: i32 = 0x7fffffff;
 
 #[derive(Debug)]
 #[repr(C, packed)]
+#[derive(Clone, Copy)]
 pub struct NSRange {
     pub location: NSUInteger,
     pub length: NSUInteger,

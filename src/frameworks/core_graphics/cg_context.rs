@@ -341,7 +341,9 @@ fn CGContextSetTextDrawingMode(
     _context: CGContextRef,
     mode: CGTextDrawingMode,
 ) {
-    assert!(mode == kCGTextFill || mode == kCGTextFillStroke); // TODO: support other modes
+    if mode != kCGTextFill && mode != kCGTextFillStroke {
+        log!("TODO: CGContextSetTextDrawingMode({}), drawing as fill", mode);
+    }
 }
 
 fn CGContextSetTextMatrix(

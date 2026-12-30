@@ -571,6 +571,44 @@ impl Window {
                     log_dbg!("MouseButtonUp x {}, y {}, coords {:?}", x, y, coords);
                     Event::TouchesUp(HashMap::from([(FingerId::Mouse, coords)]))
                 }
+                
+                                 E::MouseButtonUp {
+                    x,
+                    y,
+                    mouse_btn: MouseButton::Left,
+                    ..
+                } => {
+                    let coords = transform_input_coords(self, (x as f32, y as f32), false);
+                    log!("KLIK MOUSE x={}, y={}", x, y);
+                    Event::TouchesUp(HashMap::from([(FingerId::Mouse, coords)]))
+                }
+                E::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::Escape),
+                    repeat: false,
+                    ..
+                } => {
+                    let (vx, vy, vw, vh) = self.viewport();
+                    let x = vx as f32 + vw as f32 * 0.94;
+                    let y = vy as f32 + vh as f32 * 0.08;
+                    let coords = transform_input_coords(self, (x, y), false);
+                    Event::TouchesDown(HashMap::from([(FingerId::Mouse, coords)]))
+                }
+                E::KeyUp {
+                    keycode: Some(sdl2::keyboard::Keycode::Escape),
+                    ..
+                } => {
+                    let (vx, vy, vw, vh) = self.viewport();
+                    let x = vx as f32 + vw as f32 * 0.94;
+                    let y = vy as f32 + vh as f32 * 0.08;
+                    let coords = transform_input_coords(self, (x, y), false);
+                    Event::TouchesUp(HashMap::from([(FingerId::Mouse, coords)]))
+                }
+                E::KeyDown {
+                    keycode: Some(sdl2::keyboard::Keycode::F10),
+                    ..
+                } => Event::Quit,
+
+
                 E::ControllerDeviceAdded { which, .. } => {
                     self.controller_added(which);
                     continue;

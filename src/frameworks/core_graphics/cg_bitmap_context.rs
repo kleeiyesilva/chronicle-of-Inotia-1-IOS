@@ -138,13 +138,19 @@ pub fn CGBitmapContextCreateImage(env: &mut Environment, context: CGContextRef) 
                 kCGImageAlphaNoneSkipLast | kCGImageAlphaPremultipliedLast
             )
     );
-    let pixels = env
+    let mut pixels = env
         .mem
         .bytes_at(
             bitmap_data.data.cast(),
             bitmap_data.bytes_per_row * bitmap_data.height,
         )
         .to_vec();
+    // Full-screen frame composed by the game itself: red and blue are swapped
+    if bitmap_data.width == 320 && bitmap_data.height == 480 {
+        for pixel in pixels.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+    }
     cg_image::from_image(
         env,
         Image::from_pixel_vec(pixels, (bitmap_data.width, bitmap_data.height)),

@@ -9,6 +9,9 @@
 //! the same type.
 
 use super::cf_allocator::{kCFAllocatorDefault, CFAllocatorRef};
+use super::cf_array::CFArrayRef;
+use super::cf_data::CFDataRef;
+use super::cf_dictionary::CFDictionaryRef;
 use super::CFIndex;
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::core_foundation::cf_string::{
@@ -194,6 +197,47 @@ fn CFURLHasDirectoryPath(env: &mut Environment, url: CFURLRef) -> bool {
         || msg![env; last isEqual:(get_static_str(env, ".."))]
 }
 
+fn CFURLCreateDataAndPropertiesFromResource(
+    env: &mut Environment,
+    allocator: CFAllocatorRef,
+    url: CFURLRef,
+    resource_data: MutPtr<CFDataRef>,
+    properties: MutPtr<CFDictionaryRef>,
+    _desired_properties: CFArrayRef,
+    error_code: MutPtr<i32>,
+) -> bool {
+    assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default());
+
+    let data: CFDataRef = msg_class![env; NSData dataWithContentsOfURL:url];
+    if data.is_null() {
+        if !resource_data.is_null() {
+            env.mem.write(resource_data, Ptr::null());
+        }
+        if !properties.is_null() {
+            env.mem.write(properties, Ptr::null());
+        }
+        if !error_code.is_null() {
+            env.mem.write(error_code, -10);
+        }
+        return false;
+    }
+
+    let data_copy: CFDataRef = msg![env; data copy];
+    if !resource_data.is_null() {
+        env.mem.write(resource_data, data_copy);
+    }
+    if !properties.is_null() {
+        let empty_dict: CFDictionaryRef = msg_class![env; NSDictionary dictionary];
+        let dict_copy: CFDictionaryRef = msg![env; empty_dict copy];
+        env.mem.write(properties, dict_copy);
+    }
+    if !error_code.is_null() {
+        env.mem.write(error_code, 0);
+    }
+    true
+}
+
+
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFURLGetFileSystemRepresentation(_, _, _, _)),
     export_c_func!(CFURLCreateFromFileSystemRepresentation(_, _, _, _)),
@@ -205,4 +249,5 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFURLCreateCopyAppendingPathComponent(_, _, _, _)),
     export_c_func!(CFURLCreateCopyDeletingLastPathComponent(_, _)),
     export_c_func!(CFURLHasDirectoryPath(_)),
+    export_c_func!(CFURLCreateDataAndPropertiesFromResource(_, _, _, _, _, _)),
 ];

@@ -707,6 +707,13 @@ unsafe fn upload_slice<T: SafeWrite>(
 }
 
 unsafe fn upload_rgba8_pixels(gles: &mut dyn GLES, pixels: &[u8], dimensions: (u32, u32)) {
+    // Inotia: red and blue are swapped in its full-screen frames
+    let mut pixels = std::borrow::Cow::Borrowed(pixels);
+    if matches!(dimensions, (320, 480) | (480, 320)) {
+        for pixel in pixels.to_mut().chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+    }
     gles.TexImage2D(
         gles11::TEXTURE_2D,
         0,
