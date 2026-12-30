@@ -130,7 +130,6 @@ impl_HostIMP!(P1, P2, P3, P4, P5);
 impl_HostIMP!(P1, P2, P3, P4, P5, P6);
 impl_HostIMP!(P1, P2, P3, P4, P5, P6, P7);
 
-
 /// Type for a guest function implementing a method. See [GuestFunction].
 pub type GuestIMP = GuestFunction;
 

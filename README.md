@@ -1,3 +1,28 @@
+# Chronicles of Inotia di Windows (fork tidak resmi touchHLE)
+
+Fork pribadi dari [touchHLE](https://github.com/touchHLE/touchHLE) supaya Chronicles of Inotia (iPhone, v1.0.4) bisa dimainkan. **Tidak berafiliasi dengan proyek touchHLE maupun Com2uS.** Sebagian kode dibuat dengan bantuan AI, jadi jangan dikirim ke repo resmi touchHLE, dan jangan laporkan bug fork ini ke sana. Lisensi tetap MPL 2.0 (lihat `LICENSE`).
+
+File game **tidak disertakan**. Pakai salinan milikmu sendiri.
+
+## Cara pakai
+
+1. Clone beserta submodule: `git clone --recursive <alamat repo>`
+2. Siapkan kebutuhan build seperti dijelaskan di README asli di bawah.
+3. Taruh file `.ipa` di folder `touchHLE_apps`.
+4. `cargo run --release`
+
+Opsi layar penuh, tambahkan di `touchHLE_options.txt`: `com.com2us.feanor2: --fullscreen`
+
+Kontrol: mouse = sentuhan, Esc = membuka menu, F10 = keluar.
+
+Perbaikan tampilan (gambar tercermin dan warna tertukar) hanya aktif untuk Inotia.
+
+Belum beres: musik tidak bunyi.
+
+---
+
+# README asli touchHLE
+
 # touchHLE: high-level emulator for early iOS apps
 
 **touchHLE** is a high-level emulator for early iOS apps. It runs on modern desktop operating systems and Android, and is written in Rust.

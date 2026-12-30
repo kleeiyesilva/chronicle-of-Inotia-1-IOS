@@ -418,6 +418,7 @@ impl Environment {
 
         let mut mem = mem::Mem::new();
 
+        crate::inotia::set_app(bundle.bundle_identifier());
         let is_spore = bundle.bundle_identifier().starts_with("com.ea.spore");
         let is_critter_crunch = bundle
             .bundle_identifier()

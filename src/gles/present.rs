@@ -67,10 +67,10 @@ pub unsafe fn present_frame(
     gles.ClearColor(0.0, 0.0, 0.0, 1.0);
     gles.Clear(gles11::COLOR_BUFFER_BIT | gles11::DEPTH_BUFFER_BIT | gles11::STENCIL_BUFFER_BIT);
     gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
-        let sx: f32 = if viewport.2 > viewport.3 { -1.0 } else { 1.0 };
-    let vertices: [f32; 12] = [
-        -sx, -1.0, -sx, 1.0, sx, -1.0, sx, -1.0, -sx, 1.0, sx, 1.0,
-    ];
+    // Inotia's landscape frames come out mirrored
+    let mirror = crate::inotia::is_active() && viewport.2 > viewport.3;
+    let sx: f32 = if mirror { -1.0 } else { 1.0 };
+    let vertices: [f32; 12] = [-sx, -1.0, -sx, 1.0, sx, -1.0, sx, -1.0, -sx, 1.0, sx, 1.0];
     gles.EnableClientState(gles11::VERTEX_ARRAY);
     gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
     let tex_coords: [f32; 12] = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0];

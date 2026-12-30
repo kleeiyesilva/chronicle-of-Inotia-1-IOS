@@ -16,7 +16,7 @@ use super::CFTypeRef;
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::frameworks::foundation::ns_bundle::NSBundleHostObject;
 use crate::frameworks::foundation::{ns_array, ns_string, NSUInteger};
-use crate::objc::{id, msg, msg_class, nil, retain};
+use crate::objc::{id, msg, msg_class, retain};
 use crate::Environment;
 
 const kCFBundleVersionKey: &str = "CFBundleVersion";
@@ -117,7 +117,6 @@ fn CFBundleCopyResourceURLForLocalization(
 ) -> CFURLRef {
     CFBundleCopyResourceURL(env, bundle, resource_name, resource_type, sub_dir_name)
 }
-
 
 pub fn CFBundleCopyBundleLocalizations(env: &mut Environment, bundle: CFBundleRef) -> CFArrayRef {
     let bundle_localizations = env

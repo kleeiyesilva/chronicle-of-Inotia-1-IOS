@@ -115,7 +115,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansRegular,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
-    new
+    keep_or_autorelease(env, new)
 }
 + (id)boldSystemFontOfSize:(CGFloat)size {
     let host_object = UIFontHostObject {
@@ -123,7 +123,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansBold,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
-    new
+    keep_or_autorelease(env, new)
 }
 + (id)italicSystemFontOfSize:(CGFloat)size {
     let host_object = UIFontHostObject {
@@ -131,7 +131,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansItalic,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
-    new
+    keep_or_autorelease(env, new)
 }
 + (id)fontWithName:(id)fontName // NSString*
             size:(CGFloat)fontSize {
@@ -144,14 +144,16 @@ pub const CLASSES: ClassExports = objc_classes! {
         size: fontSize,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
-    new
+    keep_or_autorelease(env, new)
 }
 - (id)fontWithSize:(CGFloat)size {
     let kind = env.objc.borrow::<UIFontHostObject>(this).kind;
     let class = env.objc.get_known_class("UIFont", &mut env.mem);
     let host_object = UIFontHostObject { size, kind };
-    env.objc.alloc_object(class, Box::new(host_object), &mut env.mem)
+    let new = env.objc.alloc_object(class, Box::new(host_object), &mut env.mem);
+    keep_or_autorelease(env, new)
 }
+
 - (CGFloat)ascender {
     let host_object = env.objc.borrow::<UIFontHostObject>(this);
     let font = env.framework_state.uikit.ui_font.get_font_by_kind(host_object.kind);
@@ -181,6 +183,16 @@ pub const CLASSES: ClassExports = objc_classes! {
 @end
 
 };
+
+/// Inotia holds on to fonts without retaining them, so don't release them
+/// for that game.
+fn keep_or_autorelease(env: &mut Environment, font: id) -> id {
+    if crate::inotia::is_active() {
+        font
+    } else {
+        autorelease(env, font)
+    }
+}
 
 fn convert_line_break_mode(ui_mode: UILineBreakMode) -> WrapMode {
     match ui_mode {

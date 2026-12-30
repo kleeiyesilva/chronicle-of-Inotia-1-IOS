@@ -1714,7 +1714,7 @@ impl GLES for GLES1OnGL2<'_> {
                 decoded.extend_from_slice(palette_entry);
             }
             assert!(decoded.len() == palette_entry_size * index_count);
-            
+
             log_dbg!("Decoded paletted texture");
             gl21::TexImage2D(
                 target,

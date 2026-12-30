@@ -237,7 +237,6 @@ fn CFURLCreateDataAndPropertiesFromResource(
     true
 }
 
-
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFURLGetFileSystemRepresentation(_, _, _, _)),
     export_c_func!(CFURLCreateFromFileSystemRepresentation(_, _, _, _)),

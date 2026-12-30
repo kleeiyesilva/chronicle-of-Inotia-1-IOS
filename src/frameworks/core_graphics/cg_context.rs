@@ -342,7 +342,10 @@ fn CGContextSetTextDrawingMode(
     mode: CGTextDrawingMode,
 ) {
     if mode != kCGTextFill && mode != kCGTextFillStroke {
-        log!("TODO: CGContextSetTextDrawingMode({}), drawing as fill", mode);
+        log!(
+            "TODO: CGContextSetTextDrawingMode({}), drawing as fill",
+            mode
+        );
     }
 }
 

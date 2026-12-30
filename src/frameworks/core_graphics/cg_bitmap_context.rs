@@ -146,7 +146,7 @@ pub fn CGBitmapContextCreateImage(env: &mut Environment, context: CGContextRef) 
         )
         .to_vec();
     // Full-screen frame composed by the game itself: red and blue are swapped
-    if bitmap_data.width == 320 && bitmap_data.height == 480 {
+    if crate::inotia::is_active() && bitmap_data.width == 320 && bitmap_data.height == 480 {
         for pixel in pixels.chunks_exact_mut(4) {
             pixel.swap(0, 2);
         }

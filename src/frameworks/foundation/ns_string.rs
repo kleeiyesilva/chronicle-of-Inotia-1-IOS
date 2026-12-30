@@ -521,7 +521,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let mut output: Vec<u8> = Vec::new();
     let mut converted: NSUInteger = 0; // in UTF-16 code units
     for result in char::decode_utf16(code_units) {
-       let units = result.as_ref().map_or(1, |c| c.len_utf16());
+        let units = result.as_ref().map_or(1, |c| c.len_utf16());
         let Some(bytes) = encode_char(result.ok(), encoding, lossy) else {
             break;
         };
@@ -801,26 +801,6 @@ pub const CLASSES: ClassExports = objc_classes! {
                                     maxLength:length
                                      encoding:encoding];
     assert!(res);
-}
-
-- (bool)getBytes:(MutPtr<u8>)buffer
-       maxLength:(NSUInteger)max_buffer_count
-      usedLength:(MutPtr<NSUInteger>)used_buffer_count
-        encoding:(NSStringEncoding)encoding
-         options:(NSUInteger)_options
-           range:(NSRange)range
-  remainingRange:(MutPtr<NSRange>)leftover {
-    let end_loc = range.location + range.length;
-    let substr: id = msg![env; this substringWithRange:range];
-    let ok = get_bytes_buffer_inner(env, substr, buffer, max_buffer_count, encoding, false);
-    if !used_buffer_count.is_null() {
-        let len: NSUInteger = msg![env; substr lengthOfBytesUsingEncoding:encoding];
-        env.mem.write(used_buffer_count, len.min(max_buffer_count));
-    }
-    if !leftover.is_null() {
-        env.mem.write(leftover, NSRange { location: end_loc, length: 0 });
-    }
-    ok
 }
 
 - (id)componentsSeparatedByString:(id)separator { // NSString*
@@ -1655,26 +1635,6 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id) retain { this }
 - (()) release {}
 - (id) autorelease { this }
-- (bool)getBytes:(MutPtr<u8>)buffer
-       maxLength:(NSUInteger)max_buffer_count
-      usedLength:(MutPtr<NSUInteger>)used_buffer_count
-        encoding:(NSStringEncoding)encoding
-         options:(NSUInteger)_options
-           range:(NSRange)range
-  remainingRange:(MutPtr<NSRange>)leftover {
-    let substr: id = msg![env; this substringWithRange:range];
-    let ok = get_bytes_buffer_inner(env, substr, buffer, max_buffer_count, encoding, false);
-    if !used_buffer_count.is_null() {
-        let len: NSUInteger = msg![env; substr lengthOfBytesUsingEncoding:encoding];
-        env.mem.write(used_buffer_count, len.min(max_buffer_count));
-    }
-    if !leftover.is_null() {
-        env.mem.write(leftover, NSRange { location: range.location + range.length, length: 0 });
-    }
-    ok
-}
-
-
 @end
 
 // Specialised subclasses for static-lifetime strings from the guest app binary.
